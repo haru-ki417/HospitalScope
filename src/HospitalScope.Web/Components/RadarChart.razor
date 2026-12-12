@@ -1,0 +1,37 @@
+@* レーダーチャート（各軸 0〜100 の値。中心が悪く、外側が良い） *@
+@{
+    int n = Axes.Count;
+    double cx = 170, cy = 150, r = 105;
+    (double X, double Y) P(int i, double v) { double a = -Math.PI / 2 + 2 * Math.PI * i / n; return (cx + Math.Cos(a) * r * v / 100, cy + Math.Sin(a) * r * v / 100); }
+    string Poly(IReadOnlyList<double> vals) => string.Join(" ", vals.Select((v, i) => { var p = P(i, double.IsNaN(v) ? 0 : Math.Clamp(v, 0, 100)); return $"{ChartScale.F(p.X)},{ChartScale.F(p.Y)}"; }));
+}
+<svg class="chart" viewBox="0 0 340 300" role="img" aria-label="@AriaLabel">
+    @foreach (var ring in new[] { 25, 50, 75, 100 })
+    {
+        <polygon points="@Poly(Enumerable.Repeat((double)ring, n).ToList())" fill="none" class="grid-line" />
+    }
+    @for (int i = 0; i < n; i++)
+    {
+        var o = P(i, 100); var l = P(i, 122);
+        <line x1="@ChartScale.F(cx)" y1="@ChartScale.F(cy)" x2="@ChartScale.F(o.X)" y2="@ChartScale.F(o.Y)" class="grid-line" />
+        <g><text x="@ChartScale.F(l.X)" y="@ChartScale.F(l.Y + 4)" text-anchor="@(Math.Abs(l.X - cx) < 8 ? "middle" : l.X > cx ? "start" : "end")">@Axes[i]</text></g>
+    }
+    @foreach (var s in Series)
+    {
+        <polygon points="@Poly(s.Values)" fill="@s.Color" fill-opacity="@(s.Dashed ? "0" : "0.16")" stroke="@s.Color" stroke-width="2" stroke-dasharray="@(s.Dashed ? "5 4" : null)" />
+        @for (int i = 0; i < n; i++)
+        {
+            var v = s.Values.ElementAtOrDefault(i);
+            if (double.IsNaN(v)) continue;
+            var p = P(i, Math.Clamp(v, 0, 100));
+            <circle cx="@ChartScale.F(p.X)" cy="@ChartScale.F(p.Y)" r="3" fill="@s.Color"><title>@Axes[i] @s.Name: @v.ToString("0", CultureInfo.InvariantCulture)</title></circle>
+        }
+    }
+</svg>
+<div class="legend">@foreach (var s in Series) { <span><i style="background:@s.Color"></i>@s.Name</span> }</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<string> Axes { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<ChartSeries> Series { get; set; } = [];
+    [Parameter] public string AriaLabel { get; set; } = "レーダーチャート";
+}

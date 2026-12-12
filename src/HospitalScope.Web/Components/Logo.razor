@@ -1,0 +1,10 @@
+@* HospitalScope の印: 病院の十字に、上向きの折れ線 *@
+<svg class="@Class" viewBox="0 0 32 32" aria-hidden="true">
+    <rect x="2" y="2" width="28" height="28" rx="7" fill="var(--accent)" />
+    <path d="M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z" fill="#fff" opacity=".22" />
+    <path d="m6.5 22 6-6 4.5 3.5 8.5-9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
+
+@code {
+    [Parameter] public string? Class { get; set; }
+}

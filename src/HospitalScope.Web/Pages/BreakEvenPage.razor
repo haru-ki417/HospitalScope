@@ -1,0 +1,96 @@
+@inherits StateComponent
+
+@{
+    var be = BreakEven.Of(Y, S.VariableOverheadShare);
+    double beOcc = BreakEven.BreakEvenOccupancy(H, Y, S.VariableOverheadShare);
+    double occ = S.V(Indicators.BedOccupancy, Y);
+    double neededPerDay = Y.HasInpatient && !double.IsNaN(beOcc) ? (beOcc - occ) / 100 * (Y.OperatingBeds ?? H.Beds) : double.NaN;
+    // 損益分岐点の図
+    double rev = be.Revenue, xmax = Math.Max(rev, double.IsNaN(be.BreakEvenRevenue) ? rev : be.BreakEvenRevenue) * 1.35;
+    double vr = rev == 0 ? 0 : be.VariableCost / rev;
+    double w = 640, h = 330, left = 56, right = 16, top = 14, bottom = h - 34;
+    var sx = ChartScale.Nice(0, xmax, 6);
+    var sy = ChartScale.Nice(0, Math.Max(xmax, be.FixedCost + vr * xmax), 6);
+    double X(double v) => left + v / sx.Max * (w - left - right);
+    double Yp(double v) => sy.Map(v, top, bottom);
+}
+
+<div class="page-head">
+    <div>
+        <h1>損益分岐点</h1>
+        <p class="lead">医業費用を、患者が増えると増える<b>変動費</b>と、増えても変わらない<b>固定費</b>に分け、医業収支がちょうど 0 になる医業収益を求めます。</p>
+    </div>
+</div>
+
+<div class="grid four" style="margin-bottom:16px">
+    <div class="card kpi"><div class="kpi-label">損益分岐点の医業収益</div><div class="kpi-value">@Oku((long)be.BreakEvenRevenue)</div><div class="kpi-sub">今の医業収益 @Oku(be.Revenue)</div></div>
+    <div class="card kpi"><div class="kpi-label">安全余裕率</div><div class="kpi-value @(be.SafetyMargin < 0 ? "neg" : "pos")">@Pct(be.SafetyMargin)</div><div class="kpi-sub">@(be.SafetyMargin < 0 ? "損益分岐点に届いていません" : "収益がこれだけ減っても赤字にならない")</div></div>
+    <div class="card kpi"><div class="kpi-label">限界利益率</div><div class="kpi-value">@Pct(be.MarginalRate * 100)</div><div class="kpi-sub">収益 1 円の増加で、利益が増える割合</div></div>
+    @if (Y.HasInpatient)
+    {
+        <div class="card kpi"><div class="kpi-label">損益分岐点の病床利用率</div><div class="kpi-value @(beOcc > 100 ? "neg" : "")">@Pct(beOcc)</div><div class="kpi-sub">今 @Pct(occ) ・ @(neededPerDay > 0 ? $"1 日あと {neededPerDay:0} 人の入院が必要" : "達しています")</div></div>
+    }
+    else
+    {
+        <div class="card kpi"><div class="kpi-label">固定費</div><div class="kpi-value">@Oku(be.FixedCost)</div><div class="kpi-sub">変動費 @Oku(be.VariableCost)</div></div>
+    }
+</div>
+
+<div class="grid side">
+    <div class="card">
+        <div class="card-head"><h2>損益分岐点の図</h2></div>
+        <svg class="chart" viewBox="0 0 @ChartScale.F(w) @ChartScale.F(h)" role="img" aria-label="損益分岐点の図">
+            @foreach (var t in sy.Ticks())
+            {
+                <line class="grid-line" x1="@ChartScale.F(left)" x2="@ChartScale.F(w - right)" y1="@ChartScale.F(Yp(t))" y2="@ChartScale.F(Yp(t))" />
+                <g><text x="@ChartScale.F(left - 6)" y="@ChartScale.F(Yp(t) + 4)" text-anchor="end">@ChartScale.Compact(t)</text></g>
+            }
+            @foreach (var t in sx.Ticks())
+            {
+                <g><text x="@ChartScale.F(X(t))" y="@ChartScale.F(bottom + 16)" text-anchor="middle">@ChartScale.Compact(t)</text></g>
+            }
+            <g><text x="@ChartScale.F(w - right)" y="@ChartScale.F(h - 2)" text-anchor="end">医業収益 →</text></g>
+            @* 固定費・総費用・収益の線 *@
+            <rect x="@ChartScale.F(left)" y="@ChartScale.F(Yp(be.FixedCost))" width="@ChartScale.F(X(sx.Max) - left)" height="@ChartScale.F(Yp(0) - Yp(be.FixedCost))" fill="var(--c6)" opacity=".1" />
+            <line x1="@ChartScale.F(X(0))" y1="@ChartScale.F(Yp(be.FixedCost))" x2="@ChartScale.F(X(sx.Max))" y2="@ChartScale.F(Yp(be.FixedCost))" stroke="var(--c6)" stroke-width="1.6" stroke-dasharray="6 4" />
+            <line x1="@ChartScale.F(X(0))" y1="@ChartScale.F(Yp(be.FixedCost))" x2="@ChartScale.F(X(sx.Max))" y2="@ChartScale.F(Yp(be.FixedCost + vr * sx.Max))" stroke="var(--c2)" stroke-width="2.4" />
+            <line x1="@ChartScale.F(X(0))" y1="@ChartScale.F(Yp(0))" x2="@ChartScale.F(X(sx.Max))" y2="@ChartScale.F(Yp(sx.Max))" stroke="var(--accent)" stroke-width="2.4" />
+            @if (!double.IsNaN(be.BreakEvenRevenue))
+            {
+                <line x1="@ChartScale.F(X(be.BreakEvenRevenue))" x2="@ChartScale.F(X(be.BreakEvenRevenue))" y1="@ChartScale.F(Yp(be.BreakEvenRevenue))" y2="@ChartScale.F(bottom)" stroke="var(--neg)" stroke-dasharray="4 3" />
+                <circle cx="@ChartScale.F(X(be.BreakEvenRevenue))" cy="@ChartScale.F(Yp(be.BreakEvenRevenue))" r="6" fill="var(--neg)" />
+                <g><text x="@ChartScale.F(X(be.BreakEvenRevenue) + 9)" y="@ChartScale.F(Yp(be.BreakEvenRevenue) + 16)" style="fill:var(--neg);font-weight:700">損益分岐点</text></g>
+            }
+            <line x1="@ChartScale.F(X(rev))" x2="@ChartScale.F(X(rev))" y1="@ChartScale.F(top)" y2="@ChartScale.F(bottom)" stroke="var(--text)" stroke-width="1.2" />
+            <g><text x="@ChartScale.F(X(rev) - 5)" y="@ChartScale.F(top + 12)" text-anchor="end" style="fill:var(--text);font-weight:700">今</text></g>
+        </svg>
+        <div class="legend"><span><i style="background:var(--accent)"></i>医業収益</span><span><i style="background:var(--c2)"></i>医業費用（固定費 + 変動費）</span><span><i style="background:var(--c6)"></i>固定費</span></div>
+        <p class="small muted" style="margin-top:8px">2 本の線が交わる点より右なら黒字、左なら赤字。病院は給与費などの固定費が大きいので、線の傾き（変動費の割合）が小さく、患者が少し減るだけで赤字になりやすい形をしています。</p>
+    </div>
+
+    <div class="stack">
+        <div class="card">
+            <div class="card-head"><h3>費用の分け方</h3></div>
+            <table class="table compact">
+                <tbody>
+                    <tr><td>材料費</td><td class="small muted">変動費</td><td class="num">@Oku(Y.MaterialExpense)</td></tr>
+                    <tr><td>経費のうち @Pct(S.VariableOverheadShare * 100)</td><td class="small muted">変動費</td><td class="num">@Oku((long)Math.Round(Y.OverheadExpense * S.VariableOverheadShare))</td></tr>
+                    <tr><td>給与費</td><td class="small muted">固定費</td><td class="num">@Oku(Y.SalaryExpense)</td></tr>
+                    <tr><td>経費の残り</td><td class="small muted">固定費</td><td class="num">@Oku(Y.OverheadExpense - (long)Math.Round(Y.OverheadExpense * S.VariableOverheadShare))</td></tr>
+                    <tr><td>減価償却費・その他</td><td class="small muted">固定費</td><td class="num">@Oku(Y.DepreciationExpense + Y.OtherMedicalExpense)</td></tr>
+                    <tr class="total"><td>変動費 / 固定費</td><td></td><td class="num">@Oku(be.VariableCost) / @Oku(be.FixedCost)</td></tr>
+                </tbody>
+            </table>
+            <label class="field" style="margin-top:12px"><span>経費（委託費・光熱水費など）のうち、患者数に比例すると見る割合: @Pct(S.VariableOverheadShare * 100)</span>
+                <input type="range" min="0" max="1" step="0.05" value="@S.VariableOverheadShare.ToString(CultureInfo.InvariantCulture)" @oninput="e => { S.VariableOverheadShare = double.Parse(e.Value!.ToString()!, CultureInfo.InvariantCulture); S.Notify(); }" />
+            </label>
+        </div>
+        <details class="explain" open>
+            <summary>式</summary>
+            <p class="formula">限界利益率 ＝ 1 − 変動費 ÷ 医業収益</p>
+            <p class="formula">損益分岐点の医業収益 ＝ 固定費 ÷ 限界利益率</p>
+            <p class="formula">安全余裕率 ＝（医業収益 − 損益分岐点）÷ 医業収益</p>
+            <p>損益分岐点の病床利用率は、外来の収益と入院単価を今のままにして、入院患者の数だけが増減すると見たときの値です。固定費と変動費の分け方（固変分解）で結果が変わるので、割合を動かして確かめてください。</p>
+        </details>
+    </div>
+</div>

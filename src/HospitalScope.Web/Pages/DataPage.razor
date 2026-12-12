@@ -1,0 +1,198 @@
+@inherits StateComponent
+
+<div class="page-head">
+    <div>
+        <h1>データの読み込み</h1>
+        <p class="lead">自分の病院のデータを読み込むと、見本の病院と並べて分析できます。データはこのブラウザーの中にだけ保存し、どこにも送りません。</p>
+    </div>
+</div>
+
+<div class="grid three" style="margin-bottom:16px">
+    <div class="card">
+        <div class="card-head"><h3><Icon Name="table" /> CSV で読み込む</h3></div>
+        <p class="small">1 行に 1 つの病院の 1 年度。決算書（損益計算書・貸借対照表）と、患者数などの実績を入れます。公立病院なら、総務省が公表している決算の資料の数字を写せます。</p>
+        <div class="row">
+            <button class="btn small" @onclick="Template"><Icon Name="download" Small="true" />ひな形</button>
+            <label class="btn small primary" for="csv-file"><Icon Name="upload" Small="true" />CSV を選ぶ</label>
+            <InputFile id="csv-file" class="hidden-input" OnChange="OnCsv" accept=".csv,text/csv" />
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-head"><h3><Icon Name="book" /> LedgerScope から</h3></div>
+        <p class="small">LedgerScope（複式簿記の会計システム）の「ファイル → 財務データ（JSON）」で書き出したファイルを読み込みます。診療所の帳簿の、医業収益・医業費用・資産が入ります。</p>
+        <label class="btn small primary" for="ledger-file"><Icon Name="upload" Small="true" />財務データを選ぶ</label>
+        <InputFile id="ledger-file" class="hidden-input" OnChange="OnLedger" accept=".json,application/json" />
+    </div>
+    <div class="card">
+        <div class="card-head"><h3><Icon Name="download" /> 書き出す</h3></div>
+        <p class="small">今のデータを CSV に書き出します。Excel で開いて直し、また読み込めます。</p>
+        <div class="row">
+            <button class="btn small" @onclick="Export"><Icon Name="download" Small="true" />すべて（CSV）</button>
+            <button class="btn small danger" @onclick="() => _confirmReset = true" disabled="@S.IsSampleOnly">見本だけに戻す</button>
+        </div>
+    </div>
+</div>
+
+@if (_messages.Count > 0)
+{
+    <div class="notice @(_messagesError ? "warn" : "pos")" style="margin-bottom:16px">
+        <Icon Name="@(_messagesError ? "alert" : "check")" />
+        <div><ul>@foreach (var m in _messages.Take(15)) { <li>@m</li> }</ul></div>
+    </div>
+}
+
+<div class="card">
+    <div class="card-head"><h2>読み込んでいる病院</h2><span class="muted small">@S.Data.Hospitals.Count 病院 ・ @S.Data.Years.Count 年度分</span></div>
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>病院</th><th>種類</th><th class="num">病床</th><th>経営</th><th>年度</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var h in S.Data.Hospitals)
+                {
+                    var hosp = h;
+                    var ys = S.Data.YearsOf(hosp.Id);
+                    <tr class="@(hosp.Id == S.HospitalId ? "sub" : "")">
+                        <td><button class="link-btn" @onclick="() => { S.Select(hosp.Id); S.Go(Page.Overview); }">@hosp.Name</button> @if (hosp.IsSample) { <span class="badge">架空</span> }</td>
+                        <td>@hosp.Kind.Label()</td>
+                        <td class="num">@(hosp.Beds > 0 ? hosp.Beds : "—")</td>
+                        <td>@hosp.Ownership.Label()</td>
+                        <td class="small">@(ys.Count == 0 ? "—" : $"{ys[0].FiscalYear}〜{ys[^1].FiscalYear}（{ys.Count}）")</td>
+                        <td class="right nowrap">
+                            <button class="btn small ghost" @onclick="() => Edit(hosp.Id)" disabled="@(ys.Count == 0)">実績を直す</button>
+                            <button class="icon-btn" @onclick="() => Remove(hosp.Id)" title="この病院を外す" aria-label="この病院を外す" disabled="@(S.Data.Hospitals.Count <= 1)"><Icon Name="trash" Small="true" /></button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<details class="explain" style="margin-top:16px">
+    <summary>CSV の列</summary>
+    <p class="small">@string.Join("・", HospitalCsv.Headers)</p>
+    <p class="small">金額は円、患者数は年間の延べ人数。ない列は 0 として読みます。種類は「一般病院・療養病院・精神科病院・診療所」、経営は「公立・民間」。文字コードは UTF-8 でも Shift_JIS でも読めます。</p>
+</details>
+
+@if (_edit is { } e)
+{
+    <Modal Title="@($"{S.Data.Get(e.HospitalId).Name}（{e.FiscalYear} 年度）の実績")" OnClose="() => _edit = null">
+        <ChildContent>
+            <p class="small muted">帳簿にない、診療の実績を入れます（単価や生産性の指標に使います）。</p>
+            <div class="field-row">
+                <label class="field"><span>年延外来患者数</span><input class="input num" type="number" min="0" @bind="_outVisits" /></label>
+                <label class="field"><span>外来の診療日数</span><input class="input num" type="number" min="0" max="366" @bind="_outDays" /></label>
+                <label class="field"><span>年延入院患者数</span><input class="input num" type="number" min="0" @bind="_inDays" /></label>
+                <label class="field"><span>職員数（常勤換算）</span><input class="input num" type="number" min="0" step="0.1" @bind="_staff" /></label>
+            </div>
+        </ChildContent>
+        <Footer>
+            <button class="btn" @onclick="() => _edit = null">やめる</button>
+            <button class="btn primary" @onclick="SaveEdit">保存</button>
+        </Footer>
+    </Modal>
+}
+@if (_confirmReset)
+{
+    <Modal Title="見本だけに戻す" OnClose="() => _confirmReset = false">
+        <ChildContent><p>読み込んだデータをこのブラウザーから消して、見本の 8 病院だけに戻します。必要なら先に CSV に書き出してください。</p></ChildContent>
+        <Footer>
+            <button class="btn" @onclick="() => _confirmReset = false">やめる</button>
+            <button class="btn primary" @onclick="Reset">戻す</button>
+        </Footer>
+    </Modal>
+}
+
+@code {
+    private List<string> _messages = [];
+    private bool _messagesError;
+    private bool _confirmReset;
+    private HospitalYear? _edit;
+    private long _outVisits, _inDays;
+    private int _outDays;
+    private double _staff;
+
+    private async Task Template() => await Io.DownloadAsync("HospitalScope_ひな形.csv", "text/csv", HospitalCsv.Template());
+
+    private async Task Export() => await Io.DownloadAsync("HospitalScope_データ.csv", "text/csv", HospitalCsv.Export(S.Data));
+
+    private async Task OnCsv(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            var text = await Io.DecodeTextAsync(await BrowserIo.ReadFileAsync(e.File, 10 * 1024 * 1024));
+            var r = HospitalCsv.Import(S.Data, text);
+            _messages = [$"{r.Hospitals} 病院・{r.Years} 年度分を読み込みました。", .. r.Problems];
+            _messagesError = r.Problems.Count > 0;
+            if (r.Years > 0)
+            {
+                await S.CommitAsync();
+                var last = S.Data.Years.Last();
+                S.Select(last.HospitalId, last.FiscalYear);
+            }
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or JSException)
+        {
+            _messages = [ex.Message];
+            _messagesError = true;
+        }
+    }
+
+    private async Task OnLedger(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            var text = await Io.DecodeTextAsync(await BrowserIo.ReadFileAsync(e.File, 5 * 1024 * 1024));
+            var r = LedgerImport.Read(text);
+            S.Data.Upsert(r.Hospital);
+            S.Data.Upsert(r.Year);
+            await S.CommitAsync();
+            S.Select(r.Hospital.Id, r.Year.FiscalYear);
+            _messages = [.. r.Notes];
+            _messagesError = false;
+            Edit(r.Hospital.Id);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or JSException or InvalidOperationException)
+        {
+            _messages = [ex.Message];
+            _messagesError = true;
+        }
+    }
+
+    private void Edit(string id)
+    {
+        var y = S.Data.YearOf(id, S.HospitalId == id ? S.Year : S.Data.YearsOf(id)[^1].FiscalYear) ?? S.Data.YearsOf(id)[^1];
+        _edit = y;
+        _outVisits = y.OutpatientVisits;
+        _outDays = y.OutpatientDays;
+        _inDays = y.InpatientDays;
+        _staff = y.Staff;
+    }
+
+    private async Task SaveEdit()
+    {
+        try
+        {
+            S.Data.Upsert(_edit! with { OutpatientVisits = _outVisits, OutpatientDays = _outDays, InpatientDays = _inDays, Staff = _staff });
+            _edit = null;
+            await S.CommitAsync();
+            S.ShowToast("実績を保存しました。");
+        }
+        catch (InvalidDataException ex) { S.ShowToast(ex.Message, true); }
+    }
+
+    private async Task Remove(string id)
+    {
+        S.Data.Remove(id);
+        await S.CommitAsync();
+        if (S.HospitalId == id) S.Select(S.Data.Hospitals[0].Id);
+    }
+
+    private async Task Reset()
+    {
+        _confirmReset = false;
+        await S.ResetToSampleAsync();
+        _messages = [];
+        S.ShowToast("見本だけに戻しました。");
+    }
+}

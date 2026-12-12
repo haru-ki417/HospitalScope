@@ -1,0 +1,20 @@
+@* 似た病院の分布（最小〜最大の線、四分位の箱、中央値）の上に、この病院の位置を点で示す *@
+@{
+    if (!Stat.HasPeers || double.IsNaN(Stat.Value)) { <span class="faint small">比べる相手がいません</span>; return; }
+    var values = Peers.Values(S.Data, Peers.Select(S.Data, S.Hospital, S.Scope), Def, S.Year).Select(v => v.Value).ToList();
+    double min = values.Min(), max = values.Max();
+    if (max - min < 1e-9) { max += 1; min -= 1; }
+    double X(double v) => 4 + (v - min) / (max - min) * 172;
+}
+<svg width="180" height="22" viewBox="0 0 180 22" role="img" aria-label="@($"{Def.Name}の位置")">
+    <line x1="4" x2="176" y1="11" y2="11" stroke="var(--line-strong)" />
+    <rect x="@ChartScale.F(X(Stat.Q1))" y="6" width="@ChartScale.F(Math.Max(2, X(Stat.Q3) - X(Stat.Q1)))" height="10" rx="2" fill="var(--hover)" stroke="var(--line-strong)" />
+    <line x1="@ChartScale.F(X(Stat.Median))" x2="@ChartScale.F(X(Stat.Median))" y1="5" y2="17" stroke="var(--muted)" stroke-width="1.5" />
+    <circle cx="@ChartScale.F(X(Stat.Value))" cy="11" r="5" fill="var(--accent)" stroke="var(--panel)" stroke-width="1.5" />
+</svg>
+
+@code {
+    [Inject] private AppState S { get; set; } = default!;
+    [Parameter, EditorRequired] public IndicatorDef Def { get; set; } = default!;
+    [Parameter, EditorRequired] public PeerStat Stat { get; set; } = default!;
+}

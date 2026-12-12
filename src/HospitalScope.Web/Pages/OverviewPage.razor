@@ -1,0 +1,107 @@
+@inherits StateComponent
+
+@{
+    var prev = S.Data.YearOf(H.Id, S.Year - 1);
+    var findings = Diagnosis.Run(S.Data, H, S.Year, S.Scope);
+    var story = SampleData.StoryOf(H.Id);
+    var years = S.History;
+    var kpis = new List<IndicatorDef> { Indicators.OrdinaryBalance, Indicators.MedicalBalance };
+    kpis.Add(Y.HasInpatient ? Indicators.BedOccupancy : Indicators.DailyOutpatients);
+}
+
+<div class="page-head">
+    <div>
+        <h1>@H.Name <span class="badge">@S.Year 年度</span></h1>
+        <p class="lead">@H.Kind.Label() ・ @(H.Beds > 0 ? $"{H.Beds} 床（{H.BedClass}）" : "無床") ・ @H.Ownership.Label() @(string.IsNullOrEmpty(H.Region) ? "" : $"・ {H.Region}") @(H.IsSample ? "・ 架空の病院" : "")</p>
+    </div>
+    <div class="actions">
+        <label class="field" style="min-width:210px"><span>比べる相手</span>
+            <select class="input" value="@S.Scope" @onchange="e => { S.Scope = Enum.Parse<PeerScope>(e.Value!.ToString()!); S.Notify(); }">
+                @foreach (var sc in Enum.GetValues<PeerScope>()) { <option value="@sc">@sc.Label()</option> }
+            </select>
+        </label>
+    </div>
+</div>
+
+@if (story is not null)
+{
+    <div class="notice" style="margin-bottom:16px"><Icon Name="info" /><div><b>見本の設定:</b> @story</div></div>
+}
+
+<div class="grid four" style="margin-bottom:16px">
+    @foreach (var d in kpis)
+    {
+        var st = S.Peer(d);
+        double before = prev is null ? double.NaN : S.V(d, prev);
+        <button class="card kpi kpi-btn" @onclick="() => S.Go(Page.Indicators)">
+            <div class="kpi-label">@d.Name</div>
+            <div class="kpi-value @Tone(d, st)">@d.Format(st.Value)</div>
+            <div class="kpi-sub">
+                @if (!double.IsNaN(before)) { <span>前年度 @Delta(st.Value - before, d.Unit == "%" ? "pt" : "")</span> }
+                @if (st.HasPeers) { <span> ・ 中央値 @d.Format(st.Median)</span> }
+            </div>
+        </button>
+    }
+    <div class="card kpi">
+        <div class="kpi-label">医業収益</div>
+        <div class="kpi-value">@Oku(Y.MedicalRevenue)</div>
+        <div class="kpi-sub">@(prev is null ? "" : $"前年度から {Growth(Y.MedicalRevenue, prev.MedicalRevenue)}") ・ 医業損益 <span class="@(Y.MedicalProfit < 0 ? "neg" : "pos")">@Oku(Y.MedicalProfit)</span></div>
+    </div>
+</div>
+
+<div class="grid side">
+    <div class="stack">
+        <div class="card">
+            <div class="card-head"><h2>収益から利益まで</h2><span class="muted small">@S.Year 年度</span></div>
+            <Waterfall Steps="@WaterfallSteps()" Format="ChartScale.Compact" AriaLabel="医業収益から経常損益まで" />
+            <p class="small muted">青が収益、だいだいが費用。医業損益は本業の診療の損益、経常損益は補助金・負担金（医業外収益）や支払利息まで入れた損益です。</p>
+        </div>
+        <div class="card">
+            <div class="card-head"><h3>収支比率の推移</h3><span class="muted small">100% を下回ると赤字</span></div>
+            <LineChart Labels="@years.Select(y => y.FiscalYear.ToString(CultureInfo.InvariantCulture)).ToList()"
+                       Series="@([new ChartSeries("経常収支比率", "var(--c1)", years.Select(y => S.V(Indicators.OrdinaryBalance, y)).ToList()), new ChartSeries("医業収支比率", "var(--c2)", years.Select(y => S.V(Indicators.MedicalBalance, y)).ToList())])"
+                       Reference="100" ReferenceLabel="100%" IncludeZero="false" Height="200" Format="v => Pct(v)" TickFormat="PctTick" />
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-head"><h2>分かったこと</h2><span class="muted small">数字から言えること</span></div>
+        @foreach (var f in findings)
+        {
+            <div class="finding @f.Severity.ToString().ToLowerInvariant()">
+                <Icon Name="@(f.Severity switch { Severity.Good => "check", Severity.Info => "info", _ => "alert" })" />
+                <div><b>@f.Title</b><div class="small">@f.Detail</div></div>
+            </div>
+        }
+        <p class="small muted" style="margin-top:10px">原因は数字だけでは決められません。現場の事情と合わせて読んでください。</p>
+    </div>
+</div>
+
+@code {
+    private static string Short(double v) => Diagnosis.Money((long)v);
+
+    private static string PctTick(double v) => v.ToString("0", CultureInfo.InvariantCulture) + "%";
+
+    private static string Delta(double d, string unit) =>
+        double.IsNaN(d) ? "—" : (d >= 0 ? "+" : "") + d.ToString(Math.Abs(d) >= 100 ? "#,0" : "0.0", CultureInfo.InvariantCulture) + unit;
+
+    private static string Growth(long now, long before) =>
+        before == 0 ? "—" : ((now - before) * 100.0 / before >= 0 ? "+" : "") + ((now - before) * 100.0 / before).ToString("0.0", CultureInfo.InvariantCulture) + "%";
+
+    private List<Waterfall.Step> WaterfallSteps()
+    {
+        var y = Y;
+        var list = new List<Waterfall.Step>();
+        if (y.InpatientRevenue > 0) list.Add(new("入院", y.InpatientRevenue));
+        list.Add(new("外来", y.OutpatientRevenue));
+        if (y.OtherMedicalRevenue > 0) list.Add(new("その他", y.OtherMedicalRevenue));
+        list.Add(new("給与費", -y.SalaryExpense));
+        list.Add(new("材料費", -y.MaterialExpense));
+        list.Add(new("経費", -y.OverheadExpense));
+        list.Add(new("減価償却", -y.DepreciationExpense));
+        if (y.OtherMedicalExpense > 0) list.Add(new("その他費用", -y.OtherMedicalExpense));
+        list.Add(new("医業損益", 0, true));
+        list.Add(new("医業外", y.NonMedicalRevenue - y.NonMedicalExpense));
+        list.Add(new("経常損益", 0, true));
+        return list;
+    }
+}

@@ -1,0 +1,16 @@
+@* 小さな折れ線（表の中で推移を見せる） *@
+@{
+    var v = Values.Where(x => !double.IsNaN(x)).ToList();
+    if (v.Count < 2) { <span class="faint">—</span>; return; }
+    double min = v.Min(), max = v.Max(), w = 76, h = 22;
+    if (max - min < 1e-9) { max += 1; min -= 1; }
+    var pts = Values.Select((x, i) => (x, i)).Where(p => !double.IsNaN(p.x)).Select(p => $"{ChartScale.F(2 + (w - 4) * p.i / (Values.Count - 1))},{ChartScale.F(h - 3 - (p.x - min) / (max - min) * (h - 6))}");
+    bool up = v[^1] >= v[0];
+    string color = Direction == HospitalScope.Core.Analysis.Direction.Neutral ? "var(--c6)" : (up == (Direction == HospitalScope.Core.Analysis.Direction.HigherIsBetter)) ? "var(--pos)" : "var(--neg)";
+}
+<svg width="76" height="22" viewBox="0 0 76 22" aria-hidden="true"><polyline points="@string.Join(" ", pts)" fill="none" stroke="@color" stroke-width="1.8" stroke-linejoin="round" /></svg>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<double> Values { get; set; } = [];
+    [Parameter] public HospitalScope.Core.Analysis.Direction Direction { get; set; }
+}

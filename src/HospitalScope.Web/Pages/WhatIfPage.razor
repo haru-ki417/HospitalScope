@@ -1,0 +1,89 @@
+@inherits StateComponent
+
+@{
+    var r = WhatIf.Apply(H, Y, _s, S.VariableOverheadShare);
+    var a = r.After;
+    var sens = WhatIf.Sensitivity(H, Y, 5, S.VariableOverheadShare);
+}
+
+<div class="page-head">
+    <div>
+        <h1>もしも分析</h1>
+        <p class="lead">患者の数・単価・費用が変わったら、医業収支がどうなるかを計算します。材料費と経費の一部は、患者の数に合わせて増減させます。</p>
+    </div>
+    <div class="actions">
+        <button class="btn" @onclick="() => _s = Scenario.None"><Icon Name="undo" />元に戻す</button>
+    </div>
+</div>
+
+<div class="card tight" style="margin-bottom:16px">
+    <div class="row small">
+        <span class="muted">よくある場面:</span>
+        @foreach (var (label, sc) in Presets)
+        {
+            var preset = sc;
+            <button class="chip" @onclick="() => _s = preset">@label</button>
+        }
+    </div>
+</div>
+
+<div class="grid side">
+    <div class="card">
+        <div class="card-head"><h2>変化</h2></div>
+        <div class="sliders">
+            @if (Y.HasInpatient)
+            {
+                <Slider Label="病床利用率" Unit="ポイント" Min="-20" Max="20" Step="0.5" Value="_s.OccupancyPoints" ValueChanged="v => _s = _s with { OccupancyPoints = v }" Note="@($"{Pct(S.V(Indicators.BedOccupancy, Y))} → {Pct(S.V(Indicators.BedOccupancy, a))}")" />
+                <Slider Label="入院単価" Unit="%" Min="-15" Max="15" Step="0.5" Value="_s.InpatientUnitPercent" ValueChanged="v => _s = _s with { InpatientUnitPercent = v }" Note="@($"{Num(S.V(Indicators.InpatientUnitRevenue, Y))} → {Num(S.V(Indicators.InpatientUnitRevenue, a))} 円")" />
+            }
+            <Slider Label="外来患者数" Unit="%" Min="-30" Max="30" Step="1" Value="_s.OutpatientVisitsPercent" ValueChanged="v => _s = _s with { OutpatientVisitsPercent = v }" Note="@($"1 日 {Num(S.V(Indicators.DailyOutpatients, Y))} → {Num(S.V(Indicators.DailyOutpatients, a))} 人")" />
+            <Slider Label="外来単価" Unit="%" Min="-15" Max="15" Step="0.5" Value="_s.OutpatientUnitPercent" ValueChanged="v => _s = _s with { OutpatientUnitPercent = v }" />
+            <Slider Label="給与費（賃上げ・人員）" Unit="%" Min="-15" Max="15" Step="0.5" Value="_s.SalaryPercent" ValueChanged="v => _s = _s with { SalaryPercent = v }" />
+            <Slider Label="材料費の単価（薬価・物価）" Unit="%" Min="-15" Max="15" Step="0.5" Value="_s.MaterialPricePercent" ValueChanged="v => _s = _s with { MaterialPricePercent = v }" />
+            <Slider Label="経費（光熱水費・委託費）" Unit="%" Min="-15" Max="20" Step="0.5" Value="_s.OverheadPercent" ValueChanged="v => _s = _s with { OverheadPercent = v }" />
+        </div>
+    </div>
+
+    <div class="stack">
+        <div class="card">
+            <div class="card-head"><h2>結果</h2></div>
+            <div class="result-big @(r.MedicalProfitChange >= 0 ? "pos" : "neg")">
+                <div class="small muted">医業損益の変化</div>
+                <div class="num">@(r.MedicalProfitChange >= 0 ? "+" : "")@Oku(r.MedicalProfitChange)</div>
+            </div>
+            <table class="table compact">
+                <thead><tr><th></th><th class="num">今</th><th class="num">もしも</th></tr></thead>
+                <tbody>
+                    <tr><td>医業収益</td><td class="num">@Oku(Y.MedicalRevenue)</td><td class="num">@Oku(a.MedicalRevenue)</td></tr>
+                    <tr><td>医業費用</td><td class="num">@Oku(Y.MedicalExpense)</td><td class="num">@Oku(a.MedicalExpense)</td></tr>
+                    <tr class="total"><td>医業損益</td><td class="num @(Y.MedicalProfit < 0 ? "neg" : "")">@Oku(Y.MedicalProfit)</td><td class="num @(a.MedicalProfit < 0 ? "neg" : "pos")">@Oku(a.MedicalProfit)</td></tr>
+                    @foreach (var d in new[] { Indicators.MedicalBalance, Indicators.OrdinaryBalance, Indicators.SalaryRatio, Indicators.MaterialRatio })
+                    {
+                        <tr><td>@d.Name</td><td class="num">@d.Format(S.V(d, Y))</td><td class="num strong @(d.MeetsThreshold(S.V(d, a)) == false ? "neg" : "")">@d.Format(S.V(d, a))</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="card" style="margin-top:16px">
+    <div class="card-head"><h2>どの変化がいちばん効くか</h2><span class="muted small">それぞれを ±5 だけ動かしたときの医業損益の変化</span></div>
+    <Tornado Items="@sens.Select(x => new Tornado.Item(x.Lever, x.Down, x.Up)).ToList()" Format="SignedMoney" />
+    <p class="small muted">濃い棒が上げたとき、薄い棒が下げたとき。緑は利益が増え、赤は減ります。上にあるほど、経営への影響が大きい変化です。</p>
+</div>
+
+@code {
+    private Scenario _s = Scenario.None;
+
+    private static string SignedMoney(double v) => (v >= 0 ? "+" : "") + Diagnosis.Money((long)v);
+
+    private static readonly (string, Scenario)[] Presets =
+    [
+        ("賃上げ 3%", new Scenario { SalaryPercent = 3 }),
+        ("病床利用率 +5 ポイント", new Scenario { OccupancyPoints = 5 }),
+        ("物価高（材料 +5%・経費 +8%）", new Scenario { MaterialPricePercent = 5, OverheadPercent = 8 }),
+        ("単価 +1%（診療報酬の引き上げ）", new Scenario { InpatientUnitPercent = 1, OutpatientUnitPercent = 1 }),
+        ("外来 −10%（人口減少）", new Scenario { OutpatientVisitsPercent = -10, OccupancyPoints = -3 }),
+    ];
+}

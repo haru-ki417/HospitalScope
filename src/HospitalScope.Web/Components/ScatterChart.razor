@@ -1,0 +1,53 @@
+@* 散布図（点に名前を付け、選んだ点を目立たせる） *@
+@{
+    double w = 1000, h = 440, left = 52, right = 16, top = 18, bottom = h - 34;
+    var xs = Points.Select(p => p.X).Where(v => !double.IsNaN(v)).DefaultIfEmpty(0).ToList();
+    var ys = Points.Select(p => p.Y).Where(v => !double.IsNaN(v)).DefaultIfEmpty(0).ToList();
+    if (XReference is { } xr) xs.Add(xr);
+    if (YReference is { } yr) ys.Add(yr);
+    double xpad = (xs.Max() - xs.Min()) * 0.08 + 1e-9, ypad = (ys.Max() - ys.Min()) * 0.08 + 1e-9;
+    var sx = ChartScale.Nice(xs.Min() - xpad, xs.Max() + xpad, 6, false);
+    var sy = ChartScale.Nice(ys.Min() - ypad, ys.Max() + ypad, 5, false);
+    double X(double v) => left + (v - sx.Min) / (sx.Max - sx.Min) * (w - left - right);
+    double Y(double v) => sy.Map(v, top, bottom);
+}
+<svg class="chart" viewBox="0 0 @ChartScale.F(w) @ChartScale.F(h)" role="img" aria-label="@AriaLabel">
+    @foreach (var t in sy.Ticks())
+    {
+        <line class="grid-line" x1="@ChartScale.F(left)" x2="@ChartScale.F(w - right)" y1="@ChartScale.F(Y(t))" y2="@ChartScale.F(Y(t))" />
+        <g><text x="@ChartScale.F(left - 6)" y="@ChartScale.F(Y(t) + 4)" text-anchor="end">@ChartScale.Compact(t)</text></g>
+    }
+    @foreach (var t in sx.Ticks())
+    {
+        <line class="grid-line" x1="@ChartScale.F(X(t))" x2="@ChartScale.F(X(t))" y1="@ChartScale.F(top)" y2="@ChartScale.F(bottom)" />
+        <g><text x="@ChartScale.F(X(t))" y="@ChartScale.F(bottom + 16)" text-anchor="middle">@ChartScale.Compact(t)</text></g>
+    }
+    @if (XReference is { } xref)
+    {
+        <line x1="@ChartScale.F(X(xref))" x2="@ChartScale.F(X(xref))" y1="@ChartScale.F(top)" y2="@ChartScale.F(bottom)" stroke="var(--neg)" stroke-dasharray="5 4" />
+    }
+    @if (YReference is { } yref)
+    {
+        <line x1="@ChartScale.F(left)" x2="@ChartScale.F(w - right)" y1="@ChartScale.F(Y(yref))" y2="@ChartScale.F(Y(yref))" stroke="var(--neg)" stroke-dasharray="5 4" />
+    }
+    <g><text x="@ChartScale.F(w - right)" y="@ChartScale.F(h - 2)" text-anchor="end">@XLabel →</text></g>
+    <g><text x="@ChartScale.F(left)" y="@ChartScale.F(top - 2)" text-anchor="start">↑ @YLabel</text></g>
+    @foreach (var p in Points.Where(p => !double.IsNaN(p.X) && !double.IsNaN(p.Y)).OrderBy(p => p.Highlight))
+    {
+        <g class="@(p.Highlight ? "" : "dim")">
+            <circle cx="@ChartScale.F(X(p.X))" cy="@ChartScale.F(Y(p.Y))" r="@(p.Highlight ? 7 : 5)" fill="@(p.Highlight ? "var(--accent)" : "var(--c6)")" stroke="var(--panel)" stroke-width="1.5"><title>@p.Label</title></circle>
+            <text x="@ChartScale.F(X(p.X) + 9)" y="@ChartScale.F(Y(p.Y) + 4)" style="@(p.Highlight ? "fill:var(--text);font-weight:700" : "")">@p.Label</text>
+        </g>
+    }
+</svg>
+
+@code {
+    public sealed record Point(string Label, double X, double Y, bool Highlight);
+
+    [Parameter, EditorRequired] public IReadOnlyList<Point> Points { get; set; } = [];
+    [Parameter] public string XLabel { get; set; } = "";
+    [Parameter] public string YLabel { get; set; } = "";
+    [Parameter] public double? XReference { get; set; }
+    [Parameter] public double? YReference { get; set; }
+    [Parameter] public string AriaLabel { get; set; } = "散布図";
+}

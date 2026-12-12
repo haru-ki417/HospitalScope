@@ -1,0 +1,56 @@
+/* HospitalScope の部品（共通の見た目は base.css）。色は病院の青緑 */
+:root { --accent: #0f8b8d; --accent-soft: rgba(15, 139, 141, .1); --c1: #1f6fb2; }
+@media (prefers-color-scheme: dark) { :root { --accent: #3cc7c4; --accent-soft: rgba(60, 199, 196, .14); --accent-ink: #062223; --c1: #6aa9e0; } }
+
+.picker-bar { display: flex; gap: 8px; align-items: center; border-left: 1px solid var(--line); }
+.picker-bar .input { width: auto; max-width: 360px; }
+.picker-bar .input.year { width: 120px; }
+.mobile-picker { display: none; }
+.nav-note { margin: 22px 8px 0; padding-top: 12px; border-top: 1px solid var(--line); }
+.nav-note p { margin-bottom: 8px; line-height: 1.5; }
+
+.kpi-btn { text-align: left; border: 1px solid var(--line); cursor: pointer; font: inherit; color: inherit; }
+.kpi-btn:hover { border-color: var(--accent); }
+
+.finding { display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.finding:last-of-type { border-bottom: 0; }
+.finding .icon { margin-top: 3px; }
+.finding.critical .icon { color: var(--neg); }
+.finding.warning .icon { color: var(--warn); }
+.finding.good .icon { color: var(--pos); }
+.finding.info .icon { color: var(--accent); }
+
+.indicator-table td { vertical-align: middle; }
+.explain-cell { background: var(--raised); padding: 12px 14px !important; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--line-strong); background: var(--panel); color: var(--muted); border-radius: 999px; padding: 4px 12px; font-size: 12.5px; font-weight: 600; }
+.chip:hover { color: var(--text); border-color: var(--accent); }
+.chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+
+.chart .dim text { opacity: .75; }
+
+.sliders { display: flex; flex-direction: column; gap: 14px; }
+.slider-head { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; font-weight: 600; }
+.result-big { text-align: center; padding: 8px 0 14px; }
+.result-big .num { font: 700 30px var(--num); }
+.result-big.pos .num { color: var(--pos); }
+.result-big.neg .num { color: var(--neg); }
+
+@media (max-width: 860px) {
+  .picker-bar { display: none; }
+  .mobile-picker { display: flex; gap: 8px; position: sticky; top: 56px; z-index: 25; padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--line); grid-column: 1 / -1; }
+  .shell { grid-template-rows: 56px auto minmax(0, 1fr); grid-template-areas: "top" "picker" "main"; }
+  .mobile-picker { grid-area: picker; }
+  .mobile-picker .input:last-child { width: 120px; flex: none; }
+}
+
+.indicator-table .badge { margin-left: 6px; }
+@media (min-width: 861px) {
+  .indicator-table { table-layout: fixed; }
+  .indicator-table th:nth-child(1) { width: 30%; }
+  .indicator-table th:nth-child(2), .indicator-table th:nth-child(3), .indicator-table th:nth-child(5) { width: 11%; }
+  .indicator-table th:nth-child(4) { width: 21%; }
+  .indicator-table th:nth-child(6) { width: 7%; }
+  .indicator-table th:nth-child(7) { width: 9%; }
+}

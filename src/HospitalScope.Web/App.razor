@@ -1,0 +1,158 @@
+@implements IDisposable
+@inject AppState S
+@inject BrowserIo Io
+
+<div class="shell">
+    <header class="topbar">
+        <a class="brand" href="" @onclick="() => S.Go(Page.Overview)" @onclick:preventDefault="true">
+            <Logo Class="logo" />
+            <span>
+                <span class="brand-name">HospitalScope</span>
+                <span class="brand-sub hide-sm"><br />病院の経営分析</span>
+            </span>
+        </a>
+        <div class="context picker-bar">
+            <select class="input" value="@S.HospitalId" @onchange="e => S.Select(e.Value!.ToString()!)" aria-label="病院">
+                @foreach (var g in S.Data.Hospitals.GroupBy(h => h.Kind))
+                {
+                    <optgroup label="@g.Key.Label()">
+                        @foreach (var h in g) { <option value="@h.Id">@h.Name（@(h.Beds > 0 ? $"{h.Beds}床" : "無床")・@h.Ownership.Label()）</option> }
+                    </optgroup>
+                }
+            </select>
+            <select class="input year" value="@S.Year" @onchange="e => S.SelectYear(int.Parse(e.Value!.ToString()!, CultureInfo.InvariantCulture))" aria-label="年度">
+                @foreach (var y in S.YearsOfHospital.Reverse()) { <option value="@y">@y 年度</option> }
+            </select>
+        </div>
+        <div class="top-actions">
+            <button class="btn hide-sm" @onclick="OpenReport" disabled="@(S.Current is null)"><Icon Name="print" />レポート</button>
+            <button class="icon-btn" @onclick="() => _about = true" title="このアプリについて" aria-label="このアプリについて"><Icon Name="info" /></button>
+        </div>
+    </header>
+
+    <div class="mobile-picker">
+        <select class="input" value="@S.HospitalId" @onchange="e => S.Select(e.Value!.ToString()!)" aria-label="病院">
+            @foreach (var h in S.Data.Hospitals) { <option value="@h.Id">@h.Name</option> }
+        </select>
+        <select class="input" value="@S.Year" @onchange="e => S.SelectYear(int.Parse(e.Value!.ToString()!, CultureInfo.InvariantCulture))" aria-label="年度">
+            @foreach (var y in S.YearsOfHospital.Reverse()) { <option value="@y">@y 年度</option> }
+        </select>
+    </div>
+
+    <nav class="sidenav" aria-label="目次">
+        @foreach (var g in Groups)
+        {
+            <div class="nav-group">@g.Title</div>
+            @foreach (var (p, icon, label) in g.Items)
+            {
+                <button class="nav-item @(S.Page == p ? "on" : "")" @onclick="() => Go(p)" aria-current="@(S.Page == p ? "page" : null)"><Icon Name="@icon" />@label</button>
+            }
+        }
+        <div class="nav-note">
+            @if (S.IsSampleOnly)
+            {
+                <p class="small muted">見本の病院はすべて架空です。数字は一般的な水準を参考に作ったもので、実在の病院のものではありません。</p>
+            }
+            <p class="small muted">指標の考え方は、総務省の「経営比較分析表」（病院事業）に合わせています。</p>
+        </div>
+    </nav>
+
+    <main class="main">
+        <div class="main-inner">
+            @if (S.Current is null)
+            {
+                <div class="card empty">この病院・年度のデータがありません。「データ」から読み込んでください。</div>
+            }
+            else
+            {
+                @switch (S.Page)
+                {
+                    case Page.Indicators: <IndicatorsPage />; break;
+                    case Page.Trends: <TrendsPage />; break;
+                    case Page.Compare: <ComparePage />; break;
+                    case Page.BreakEven: <BreakEvenPage />; break;
+                    case Page.WhatIf: <WhatIfPage />; break;
+                    case Page.Data: <DataPage />; break;
+                    default: <OverviewPage />; break;
+                }
+            }
+        </div>
+    </main>
+
+    <nav class="bottomnav" aria-label="切りかえ">
+        @foreach (var (p, icon, label) in Bottom)
+        {
+            <button class="@(S.Page == p ? "on" : "")" @onclick="() => Go(p)"><Icon Name="@icon" />@label</button>
+        }
+        <button class="@(Bottom.Any(b => b.Item1 == S.Page) ? "" : "on")" @onclick="() => _more = true"><Icon Name="menu" />その他</button>
+    </nav>
+
+    @if (_more)
+    {
+        <Modal Title="目次" OnClose="() => _more = false">
+            @foreach (var g in Groups)
+            {
+                <div class="nav-group">@g.Title</div>
+                @foreach (var (p, icon, label) in g.Items)
+                {
+                    <button class="nav-item @(S.Page == p ? "on" : "")" @onclick="async () => { await Go(p); _more = false; }"><Icon Name="@icon" />@label</button>
+                }
+            }
+            <hr />
+            <button class="btn block" @onclick="async () => { _more = false; await OpenReport(); }"><Icon Name="print" />レポート（印刷・PDF）</button>
+        </Modal>
+    }
+    @if (_about)
+    {
+        <Modal Title="HospitalScope について" OnClose="() => _about = false">
+            <p><b>HospitalScope</b> は、病院の決算と診療の実績から経営指標を計算し、推移・似た病院との比較・損益分岐点・「もしも」の分析をするダッシュボードです。</p>
+            <ul class="small">
+                <li>指標の式は、総務省の「経営比較分析表」（病院事業）と、公立病院の経営指標の説明に合わせています。</li>
+                <li>計算の部品（HospitalScope.Core）は画面から切り離した C# のライブラリで、指標の式・損益分岐点・分位数などを xUnit のテストで確かめています。</li>
+                <li>見本の 8 病院はすべて架空です。自分のデータは CSV（ひな形あり）か、LedgerScope の財務データで読み込めます。データはこのブラウザーの中だけで扱い、どこにも送りません。</li>
+            </ul>
+            <p class="small muted">学習・分析の練習のためのソフトウェアです。経営の判断は、専門家と実際のデータで行ってください。</p>
+            <p class="small">C# / Blazor WebAssembly (.NET 10) ・ © 2026 Haruki Takahashi ・ <a href="https://github.com/haru-ki417/HospitalScope" target="_blank" rel="noopener">GitHub</a></p>
+        </Modal>
+    }
+    @if (S.Toast is not null)
+    {
+        <div class="toast @(S.ToastIsError ? "error" : "")" role="status">@S.Toast <button class="link-btn" @onclick="S.CloseToast">閉じる</button></div>
+    }
+</div>
+
+@code {
+    private bool _more, _about;
+
+    private static readonly (string Title, (Page, string, string)[] Items)[] Groups =
+    [
+        ("分析", [(Page.Overview, "home", "概要"), (Page.Indicators, "table", "指標の一覧"), (Page.Trends, "line", "推移"), (Page.Compare, "compare", "病院の比較")]),
+        ("計画", [(Page.BreakEven, "target", "損益分岐点"), (Page.WhatIf, "sliders", "もしも分析")]),
+        ("データ", [(Page.Data, "upload", "データの読み込み")]),
+    ];
+
+    private static readonly (Page, string, string)[] Bottom =
+        [(Page.Overview, "home", "概要"), (Page.Indicators, "table", "指標"), (Page.Compare, "compare", "比較"), (Page.WhatIf, "sliders", "もしも")];
+
+    protected override async Task OnInitializedAsync()
+    {
+        S.Changed += OnChanged;
+        await S.RestoreAsync();
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    private async Task Go(Page p)
+    {
+        S.Go(p);
+        await Io.ScrollTopAsync();
+    }
+
+    private async Task OpenReport()
+    {
+        var html = Reports.Hospital(S);
+        if (!await Io.OpenHtmlAsync(html)) await Io.DownloadTextAsync($"{S.Hospital.Name}_{S.Year}年度_経営分析.html", "text/html", html);
+    }
+
+    public void Dispose() => S.Changed -= OnChanged;
+}

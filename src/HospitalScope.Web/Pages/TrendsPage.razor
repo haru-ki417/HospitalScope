@@ -1,0 +1,57 @@
+@inherits StateComponent
+
+@{
+    var years = S.History;
+    var labels = years.Select(y => y.FiscalYear.ToString(CultureInfo.InvariantCulture)).ToList();
+}
+
+<div class="page-head">
+    <div>
+        <h1>推移</h1>
+        <p class="lead">@H.Name の @years.First().FiscalYear〜@years.Last().FiscalYear 年度。点線は、@S.Scope.Label() の病院の中央値です。</p>
+    </div>
+</div>
+
+<div class="card tight no-print" style="margin-bottom:16px">
+    <div class="chips">
+        @foreach (var d in Indicators.All.Where(d => Y.HasInpatient || !d.NeedsInpatient))
+        {
+            var def = d;
+            <button class="chip @(_selected.Contains(def.Id) ? "on" : "")" @onclick="() => Toggle(def.Id)">@def.Name</button>
+        }
+    </div>
+</div>
+
+<div class="card" style="margin-bottom:16px">
+    <div class="card-head"><h2>医業収益と医業費用</h2><span class="muted small">費用は内訳を積み上げ</span></div>
+    <BarChart Labels="labels" Stacked="true" Format="v => Diagnosis.Money((long)v)"
+              Series="@([new ChartSeries("給与費", "var(--c1)", years.Select(y => (double)y.SalaryExpense).ToList()), new ChartSeries("材料費", "var(--c2)", years.Select(y => (double)y.MaterialExpense).ToList()), new ChartSeries("経費", "var(--c3)", years.Select(y => (double)y.OverheadExpense).ToList()), new ChartSeries("減価償却費", "var(--c4)", years.Select(y => (double)y.DepreciationExpense).ToList()), new ChartSeries("その他", "var(--c6)", years.Select(y => (double)y.OtherMedicalExpense).ToList())])" />
+    <LineChart Labels="labels" Height="150" Format="v => Diagnosis.Money((long)v)" IncludeZero="false"
+               Series="@([new ChartSeries("医業収益", "var(--accent)", years.Select(y => (double)y.MedicalRevenue).ToList()), new ChartSeries("医業費用", "var(--neg)", years.Select(y => (double)y.MedicalExpense).ToList(), true)])" />
+</div>
+
+<div class="grid two">
+    @foreach (var id in _selected)
+    {
+        var def = Indicators.Get(id);
+        if (def.NeedsInpatient && !Y.HasInpatient) continue;
+        var own = years.Select(y => S.V(def, y)).ToList();
+        var peers = Peers.Select(S.Data, H, S.Scope);
+        var median = years.Select(y => { var v = Peers.Values(S.Data, peers, def, y.FiscalYear).Select(p => p.Value).Order().ToList(); return v.Count >= 2 ? Peers.Quantile(v, 0.5) : double.NaN; }).ToList();
+        <div class="card">
+            <div class="card-head"><h3>@def.Name</h3><span class="num strong">@def.Format(own[^1])</span></div>
+            <LineChart Labels="labels" Height="190" IncludeZero="false" Reference="def.Threshold" ReferenceLabel="@def.ThresholdLabel" Format="v => def.Format(v)"
+                       Series="@([new ChartSeries(H.Name, "var(--accent)", own), new ChartSeries("似た病院の中央値", "var(--c6)", median, true)])" />
+            <p class="small muted" style="margin-top:6px">@def.Formula</p>
+        </div>
+    }
+</div>
+
+@code {
+    private readonly List<string> _selected = ["ordinary", "medical", "occupancy", "inUnit", "salary", "aging"];
+
+    private void Toggle(string id)
+    {
+        if (!_selected.Remove(id)) _selected.Add(id);
+    }
+}

@@ -1,0 +1,48 @@
+@* ウォーターフォール図（収益から費用を順に引いて、利益になるまで） *@
+@{
+    double run = 0;
+    var bars = new List<(string Label, double From, double To, string Kind)>();
+    foreach (var s in Steps)
+    {
+        if (s.IsTotal) { bars.Add((s.Label, 0, run, "total")); continue; }
+        double from = run; run += s.Value;
+        bars.Add((s.Label, from, run, s.Value >= 0 ? "up" : "down"));
+    }
+    var all = bars.SelectMany(b => new[] { b.From, b.To }).ToList();
+    var scale = ChartScale.Nice(all.DefaultIfEmpty(0).Min(), all.DefaultIfEmpty(1).Max());
+    double w = 640, h = 250, left = 52, right = 8, top = 16, bottom = h - 42;
+    double slot = (w - left - right) / Math.Max(1, bars.Count);
+    double bw = Math.Min(54, slot * 0.66);
+}
+<svg class="chart" viewBox="0 0 @ChartScale.F(w) @ChartScale.F(h)" role="img" aria-label="@AriaLabel">
+    @foreach (var t in scale.Ticks())
+    {
+        double y = scale.Map(t, top, bottom);
+        <line class="@(t == 0 ? "zero" : "grid-line")" x1="@ChartScale.F(left)" x2="@ChartScale.F(w - right)" y1="@ChartScale.F(y)" y2="@ChartScale.F(y)" />
+        <g><text x="@ChartScale.F(left - 6)" y="@ChartScale.F(y + 4)" text-anchor="end">@ChartScale.Compact(t)</text></g>
+    }
+    @for (int i = 0; i < bars.Count; i++)
+    {
+        var b = bars[i];
+        double x = left + slot * i + (slot - bw) / 2;
+        double y0 = scale.Map(b.From, top, bottom), y1 = scale.Map(b.To, top, bottom);
+        string fill = b.Kind switch { "up" => "var(--c1)", "down" => "var(--c2)", _ => b.To >= 0 ? "var(--pos)" : "var(--neg)" };
+        <rect x="@ChartScale.F(x)" y="@ChartScale.F(Math.Min(y0, y1))" width="@ChartScale.F(bw)" height="@ChartScale.F(Math.Max(1, Math.Abs(y1 - y0)))" rx="2" fill="@fill"><title>@b.Label: @(Format?.Invoke(b.To - b.From) ?? ChartScale.Compact(b.To - b.From))</title></rect>
+        @if (i < bars.Count - 1)
+        {
+            <line x1="@ChartScale.F(x + bw)" x2="@ChartScale.F(x + slot)" y1="@ChartScale.F(y1)" y2="@ChartScale.F(y1)" stroke="var(--line-strong)" stroke-dasharray="2 2" />
+        }
+        <g>
+            <text x="@ChartScale.F(x + bw / 2)" y="@ChartScale.F(bottom + 15)" text-anchor="middle">@b.Label</text>
+            <text x="@ChartScale.F(x + bw / 2)" y="@ChartScale.F(bottom + 30)" text-anchor="middle" class="value-label">@(Format?.Invoke(b.Kind == "total" ? b.To : b.To - b.From) ?? ChartScale.Compact(b.To - b.From))</text>
+        </g>
+    }
+</svg>
+
+@code {
+    public sealed record Step(string Label, double Value, bool IsTotal = false);
+
+    [Parameter, EditorRequired] public IReadOnlyList<Step> Steps { get; set; } = [];
+    [Parameter] public Func<double, string>? Format { get; set; }
+    [Parameter] public string AriaLabel { get; set; } = "ウォーターフォール図";
+}

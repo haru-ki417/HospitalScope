@@ -1,0 +1,87 @@
+@inherits StateComponent
+
+@{
+    var def = Indicators.Get(_indicator);
+    var peers = Peers.Select(S.Data, H, S.Scope);
+    var values = Peers.Values(S.Data, peers, def, S.Year);
+    var ordered = def.Direction == Direction.LowerIsBetter ? values.OrderBy(v => v.Value) : values.OrderByDescending(v => v.Value);
+    var st = S.Peer(def);
+}
+
+<div class="page-head">
+    <div>
+        <h1>病院の比較</h1>
+        <p class="lead">@S.Year 年度の @S.Scope.Label() の病院（@peers.Count 病院）と比べます。</p>
+    </div>
+    <div class="actions">
+        <select class="input" style="width:auto" value="@S.Scope" @onchange="e => { S.Scope = Enum.Parse<PeerScope>(e.Value!.ToString()!); S.Notify(); }" aria-label="比べる相手">
+            @foreach (var sc in Enum.GetValues<PeerScope>()) { <option value="@sc">@sc.Label()</option> }
+        </select>
+    </div>
+</div>
+
+@if (peers.Count < 2)
+{
+    <div class="notice warn" style="margin-bottom:16px"><Icon Name="alert" /><div>比べる相手がいません。「比べる相手」を広げるか、ほかの病院のデータを読み込んでください。</div></div>
+}
+
+<div class="grid side">
+    <div class="card">
+        <div class="card-head">
+            <h2>順位</h2>
+            <select class="input" style="width:auto" @bind="_indicator" aria-label="指標">
+                @foreach (var d in Indicators.All.Where(d => Y.HasInpatient || !d.NeedsInpatient)) { <option value="@d.Id">@d.Name</option> }
+            </select>
+        </div>
+        <HBarChart Items="@ordered.Select(v => new HBarChart.Item(v.Hospital.Name, v.Value, v.Hospital.Id == H.Id)).ToList()" Reference="@(st.HasPeers ? st.Median : null)" ReferenceLabel="中央値" IncludeZero="@(def.Unit != "%" || def.Id is "salary" or "material" or "depRatio" or "deficit")" Format="v => def.Format(v)" AriaLabel="@($"{def.Name}の順位")" />
+        <p class="small muted">@(def.Direction == Direction.LowerIsBetter ? "小さいほど良い指標なので、小さい順に並べています。" : def.Direction == Direction.HigherIsBetter ? "大きいほど良い指標なので、大きい順に並べています。" : "大きい順に並べています。") @def.Formula</p>
+    </div>
+    <div class="card">
+        <div class="card-head"><h2>得意・不得意</h2></div>
+        <RadarChart Axes="@Radar.Select(d => ShortName(d)).ToList()" Series="@RadarSeries()" AriaLabel="指標ごとの百分位" />
+        <p class="small muted">それぞれの指標で、比べた病院の中の良さの百分位（外側ほど良い。真ん中の線 50 が中央値）。給与費の割合や老朽化のように、小さいほど良い指標は向きをそろえています。</p>
+    </div>
+</div>
+
+<div class="card" style="margin-top:16px">
+    <div class="card-head">
+        <h2>2 つの指標で見る</h2>
+        <select class="input" style="width:auto" @bind="_x" aria-label="横の指標">@foreach (var d in Indicators.All) { <option value="@d.Id">@d.Name</option> }</select>
+        <span class="muted">×</span>
+        <select class="input" style="width:auto" @bind="_y" aria-label="縦の指標">@foreach (var d in Indicators.All) { <option value="@d.Id">@d.Name</option> }</select>
+    </div>
+    @{
+        var dx = Indicators.Get(_x); var dy = Indicators.Get(_y);
+        var pts = peers.Select(h => (h, y: S.Data.YearOf(h.Id, S.Year))).Where(p => p.y is not null)
+            .Select(p => new ScatterChart.Point(p.h.Name, Indicators.Compute(dx, p.h, p.y!), Indicators.Compute(dy, p.h, p.y!), p.h.Id == H.Id)).ToList();
+    }
+    <ScatterChart Points="pts" XLabel="@dx.Name" YLabel="@dy.Name" XReference="dx.Threshold" YReference="dy.Threshold" />
+    <p class="small muted">例: 病床利用率 × 医業収支比率 で見ると、病床がよく使われている病院ほど本業の収支が良い傾向が分かります（固定費の割合が大きいため）。</p>
+</div>
+
+@code {
+    private string _indicator = "medical";
+    private string _x = "occupancy";
+    private string _y = "medical";
+
+    private static IReadOnlyList<IndicatorDef> Radar => Indicators.Radar;
+
+    private static string ShortName(IndicatorDef d) => d.Id switch
+    {
+        "ordinary" => "経常収支",
+        "medical" => "医業収支",
+        "occupancy" => "病床利用率",
+        "inUnit" => "入院単価",
+        "salary" => "給与費率（低）",
+        "material" => "材料費率（低）",
+        "aging" => "設備の新しさ",
+        "current" => "流動比率",
+        _ => d.Name,
+    };
+
+    private List<ChartSeries> RadarSeries()
+    {
+        var own = Radar.Select(d => S.Peer(d).Percentile).ToList();
+        return [new ChartSeries(H.Name, "var(--accent)", own), new ChartSeries("中央値", "var(--c6)", Radar.Select(_ => 50.0).ToList(), true)];
+    }
+}
