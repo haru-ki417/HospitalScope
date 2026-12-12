@@ -1,0 +1,151 @@
+/* HospitalScope ── 清潔な医療
+   ・検査結果の報告書と、カルテの記入欄の見た目。白い紙に、青緑の罫線と見出し
+   ・指標は検査値のように並べ、基準範囲（似た病院の真ん中半分）を外れたら H・L の印
+     （悪いほうへ外れたら赤、良いほうへ外れたら青緑）
+   ・数字は、生体情報モニターの表示のような細めの Barlow Semi Condensed
+   ・影は使わず、1px の罫線と余白で区切る。いつも明るい画面 */
+
+@font-face { font-family: "Barlow Semi Condensed"; src: url("../fonts/barlow-semi-condensed-latin-500-normal.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Barlow Semi Condensed"; src: url("../fonts/barlow-semi-condensed-latin-600-normal.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Barlow Semi Condensed"; src: url("../fonts/barlow-semi-condensed-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+
+:root, :root:where(*) {
+  --bg: #eef5f5; --panel: #ffffff; --raised: #f6fbfa; --hover: #eaf4f3; --line: #d3e5e3; --line-strong: #a9cbc8;
+  --text: #12302f; --muted: #557371; --faint: #8aa6a4;
+  --accent: #0a8c87; --accent-soft: #e2f3f1; --accent-ink: #ffffff;
+  --pos: #0a8c87; --neg: #cf2f47; --warn: #b7791f; --flag-low: #2a68d0;
+  --pos-soft: #e2f3f1; --neg-soft: #fbe9ec; --warn-soft: #fbf1df;
+  --c1: #0a8c87; --c2: #e08a3c; --c3: #2a68d0; --c4: #8f6ad8; --c5: #cf2f47; --c6: #8ea3a2;
+  --ui: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo UI", "Noto Sans JP", system-ui, sans-serif;
+  --num: "Barlow Semi Condensed", "Arial Narrow", system-ui, sans-serif;
+  --radius: 4px;
+  --shadow: none;
+  color-scheme: light;
+}
+
+html, body { background: var(--bg); }
+.num, .kpi-value { font-family: var(--num); font-weight: 600; letter-spacing: .01em; }
+
+/* ---------------------------------------------------------------- 骨組み */
+.topbar { background: #ffffff; border-bottom: 2px solid var(--accent); }
+.brand-name { font: 700 17px var(--num); letter-spacing: .02em; color: var(--text); }
+.sidenav { background: #f8fcfc; border-right: 1px solid var(--line); }
+.nav-group { color: var(--accent); font-weight: 700; }
+.nav-item { border-radius: 3px; }
+.nav-item.on { background: #ffffff; color: var(--accent); box-shadow: inset 3px 0 0 var(--accent), 0 0 0 1px var(--line); }
+.picker-bar { display: flex; gap: 8px; align-items: center; border-left: 1px solid var(--line); }
+.picker-bar .input { width: auto; max-width: 360px; }
+.picker-bar .input.year { width: 120px; }
+.mobile-picker { display: none; }
+.nav-note { margin: 22px 8px 0; padding-top: 12px; border-top: 1px dashed var(--line-strong); }
+.nav-note p { margin-bottom: 8px; line-height: 1.55; }
+
+/* ---------------------------------------------------------------- 記入欄のようなパネル */
+.card { border: 1px solid var(--line); border-radius: var(--radius); box-shadow: none; }
+.card-head { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.card-head h2, .card-head h3 { font-size: 14.5px; color: var(--text); padding-left: 10px; border-left: 3px solid var(--accent); line-height: 1.2; }
+.grid { gap: 14px; }
+.page-head h1 { font-size: 20px; letter-spacing: .02em; }
+.page-head .lead { max-width: 76ch; }
+.btn { border-radius: 3px; border-color: var(--line-strong); }
+.btn.primary { background: var(--accent); border-color: var(--accent); }
+.input, select.input { border-radius: 3px; border-color: var(--line-strong); }
+.input:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+.badge { border-radius: 3px; }
+.notice { border-radius: 3px; border: 1px solid var(--line); background: var(--raised); }
+.table th { background: var(--raised); color: var(--muted); border-bottom: 1px solid var(--line-strong); }
+.table td { border-bottom: 1px solid var(--line); }
+.table tr:hover td { background: #f3faf9; }
+details.explain { background: #ffffff; border-radius: 3px; }
+.formula { background: var(--raised); border-color: var(--line); font-family: var(--ui); }
+.chart .grid-line { stroke: #e3efee; }
+.chart text { font-family: var(--num); }
+
+/* KPI: 生体情報モニターの数値の箱 */
+.kpi { position: relative; }
+.kpi-label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.kpi-value { font-size: 34px; font-weight: 600; line-height: 1.1; color: var(--text); }
+.kpi-value.neg { color: var(--neg); }
+.kpi-value.pos { color: var(--accent); }
+.kpi-btn { text-align: left; border: 1px solid var(--line); cursor: pointer; font: inherit; color: inherit; background: #ffffff; border-top: 3px solid var(--accent); }
+.kpi-btn:hover { border-color: var(--accent); }
+.grid.four > .card.kpi:not(.kpi-btn) { border-top: 3px solid var(--line-strong); }
+
+/* ---------------------------------------------------------------- カルテの欄 */
+.karte { position: relative; margin-bottom: 16px; border: 1px solid var(--line-strong); border-radius: 4px; background: #ffffff; overflow: hidden; }
+.karte-row { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; }
+.karte-row + .karte-row { border-top: 1px solid var(--line); }
+.karte-row:last-of-type { grid-template-columns: 1fr 1fr 1fr 2fr; }
+.karte-field { display: flex; flex-direction: column; gap: 2px; padding: 8px 14px; border-left: 1px solid var(--line); min-width: 0; }
+.karte-field:first-child { border-left: 0; }
+.karte-field > span { font-size: 11px; color: var(--accent); font-weight: 700; }
+.karte-field > b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.karte-field.wide > b { font-size: 19px; }
+.karte-field .input { height: 30px; margin-top: 1px; }
+.karte-stamp { position: absolute; right: 14px; top: 10px; transform: rotate(-6deg); border: 2px solid var(--neg); color: var(--neg); border-radius: 4px; padding: 1px 8px; font-size: 12px; font-weight: 700; opacity: .75; pointer-events: none; }
+
+/* ---------------------------------------------------------------- 検査結果の表 */
+.lab-legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: -4px 0 14px; font-size: 12px; color: var(--muted); }
+.lab-legend .lab-flag { margin-right: 2px; }
+.lab-section { margin-bottom: 18px; background: #ffffff; border: 1px solid var(--line); border-radius: 4px; padding: 0 16px 6px; }
+.lab-title { margin: 0 -16px; padding: 9px 16px; font-size: 14px; color: #ffffff; background: var(--accent); border-radius: 3px 3px 0 0; }
+.lab-table { font-size: 13.5px; }
+.lab-table th { background: transparent; border-bottom: 2px solid var(--text); color: var(--text); }
+.lab-table td { vertical-align: middle; border-bottom: 1px dotted var(--line-strong); }
+.lab-table tr.open td { background: var(--accent-soft); }
+.lab-table tr.detail td { background: var(--raised); padding: 12px 14px; }
+.lab-value { font-size: 17px; }
+.lab-table .range { color: var(--muted); font-family: var(--num); }
+.lab-flag { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 20px; padding: 0 4px; border-radius: 3px; font: 700 13px var(--num); color: var(--muted); }
+.lab-flag:empty { visibility: hidden; }
+.lab-flag.bad { color: #ffffff; background: var(--neg); }
+.lab-flag.good { color: #ffffff; background: var(--accent); }
+.lab-flag.neutral { color: var(--text); background: var(--hover); }
+@media (min-width: 861px) {
+  .lab-table { table-layout: fixed; }
+  .lab-table th:nth-child(1) { width: 27%; }
+  .lab-table th:nth-child(2) { width: 12%; }
+  .lab-table th:nth-child(3) { width: 7%; }
+  .lab-table th:nth-child(4) { width: 18%; }
+  .lab-table th:nth-child(5) { width: 18%; }
+  .lab-table th:nth-child(6) { width: 9%; }
+  .lab-table th:nth-child(7) { width: 9%; }
+}
+
+/* ---------------------------------------------------------------- 分かったこと・その他 */
+.finding { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px dotted var(--line-strong); }
+.finding:last-of-type { border-bottom: 0; }
+.finding .icon { margin-top: 3px; }
+.finding.critical .icon { color: var(--neg); }
+.finding.warning .icon { color: var(--warn); }
+.finding.good .icon { color: var(--pos); }
+.finding.info .icon { color: var(--flag-low); }
+.finding.critical b { color: var(--neg); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--line-strong); background: #ffffff; color: var(--muted); border-radius: 3px; padding: 4px 11px; font-size: 12.5px; font-weight: 600; }
+.chip:hover { color: var(--text); border-color: var(--accent); }
+.chip.on { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+.chart .dim text { opacity: .8; }
+.sliders { display: flex; flex-direction: column; gap: 14px; }
+.slider-head { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; font-weight: 600; }
+.result-big { text-align: center; padding: 6px 0 14px; }
+.result-big .num { font: 600 40px var(--num); }
+.result-big.pos .num { color: var(--accent); }
+.result-big.neg .num { color: var(--neg); }
+
+@media (max-width: 860px) {
+  .picker-bar { display: none; }
+  .mobile-picker { display: flex; gap: 8px; position: sticky; top: 56px; z-index: 25; padding: 8px 14px; background: #ffffff; border-bottom: 1px solid var(--line); grid-area: picker; }
+  .shell { grid-template-rows: 56px auto minmax(0, 1fr); grid-template-areas: "top" "picker" "main"; }
+  .mobile-picker .input:last-child { width: 120px; flex: none; }
+  .karte-row, .karte-row:last-of-type { grid-template-columns: 1fr 1fr; }
+  .karte-field { border-top: 1px solid var(--line); }
+  .karte-field:nth-child(odd) { border-left: 0; }
+  .karte-row:first-child .karte-field:nth-child(-n+2) { border-top: 0; }
+  .karte-field.wide { grid-column: 1 / -1; border-left: 0; }
+  .kpi-value { font-size: 28px; }
+  .lab-section { padding: 0 10px 4px; }
+  .lab-title { margin: 0 -10px; }
+}
+.lab-flag.breach:not(.bad):not(.good) { color: var(--neg); font-size: 16px; }
+.lab-flag.breach { visibility: visible; }
