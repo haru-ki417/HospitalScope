@@ -82,6 +82,7 @@ tests/HospitalScope.Tests テスト
 ```
 
 C# / .NET 10、Blazor WebAssembly。グラフ（ウォーターフォール・レーダー・散布図・トルネード）は外部のライブラリを使わず SVG で描いています。
+- デザインは「検査結果の報告書」: 指標を検査値のように並べ、似た病院の真ん中半分を基準範囲として、外れたら H・L の印（悪いほうは赤、良いほうは青緑）を付けます。病院の情報はカルテの欄の形。数字の書体は Barlow Semi Condensed（SIL Open Font License、`wwwroot/fonts` に同梱。外のサーバーには読みに行きません）
 
 ## ライセンス
 
