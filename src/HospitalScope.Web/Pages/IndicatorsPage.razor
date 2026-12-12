@@ -2,8 +2,8 @@
 
 <div class="page-head">
     <div>
-        <h1>指標の一覧</h1>
-        <p class="lead">@H.Name の @S.Year 年度の経営指標と、@S.Scope.Label() の病院の中での位置。行を選ぶと、式と見方を表示します。</p>
+        <h1>経営指標の検査結果</h1>
+        <p class="lead">@H.Name の @S.Year 年度。基準範囲は、@S.Scope.Label() の病院の真ん中半分（第 1〜第 3 四分位）です。行を選ぶと、式と見方を表示します。</p>
     </div>
     <div class="actions">
         <select class="input" style="width:auto" value="@S.Scope" @onchange="e => { S.Scope = Enum.Parse<PeerScope>(e.Value!.ToString()!); S.Notify(); }" aria-label="比べる相手">
@@ -12,13 +12,19 @@
     </div>
 </div>
 
+<div class="lab-legend">
+    <span><span class="lab-flag bad">H</span><span class="lab-flag bad">L</span> 基準範囲の外（悪いほう）</span>
+    <span><span class="lab-flag good">H</span><span class="lab-flag good">L</span> 基準範囲の外（良いほう）</span>
+    <span><span class="lab-flag">*</span> 目安の線を満たしていない</span>
+</div>
+
 @foreach (var g in Indicators.All.GroupBy(d => d.Group).OrderBy(g => g.Key))
 {
-    <div class="card" style="margin-bottom:16px">
-        <div class="card-head"><h2>@g.Key.Label()</h2></div>
+    <section class="lab-section">
+        <h2 class="lab-title">@g.Key.Label()</h2>
         <div class="table-wrap">
-            <table class="table indicator-table">
-                <thead><tr><th>指標</th><th class="num">値</th><th class="num">前年度</th><th class="hide-sm">似た病院の中での位置</th><th class="num">中央値</th><th class="num">順位</th><th class="hide-sm">推移</th></tr></thead>
+            <table class="table lab-table">
+                <thead><tr><th>項目</th><th class="num">結果</th><th class="center">判定</th><th class="num hide-sm">基準範囲</th><th class="hide-sm">範囲の中の位置</th><th class="num">前年度</th><th class="hide-sm">推移</th></tr></thead>
                 <tbody>
                     @foreach (var d in g)
                     {
@@ -26,29 +32,30 @@
                         var st = S.Peer(def);
                         if (double.IsNaN(st.Value) && def.NeedsInpatient) continue;
                         var prev = S.Data.YearOf(H.Id, S.Year - 1);
-                        <tr class="clickable @(_open == def.Id ? "sub" : "")" @onclick="() => _open = _open == def.Id ? null : def.Id">
-                            <td>@def.Name @if (def.Threshold is not null) { <span class="badge @(def.MeetsThreshold(st.Value) == false ? "neg" : "")" title="目安">@def.ThresholdLabel</span> }</td>
-                            <td class="num strong @Tone(def, st)">@def.Format(st.Value)</td>
+                        <tr class="clickable @(_open == def.Id ? "open" : "")" @onclick="() => _open = _open == def.Id ? null : def.Id">
+                            <td>@def.Name</td>
+                            <td class="num lab-value">@def.Format(st.Value)</td>
+                            <td class="center"><LabFlag Def="def" Stat="st" /></td>
+                            <td class="num hide-sm range">@(st.HasPeers ? $"{def.Format(st.Q1)} 〜 {def.Format(st.Q3)}" : "—")</td>
+                            <td class="hide-sm"><PeerBar Def="def" Stat="st" /></td>
                             <td class="num muted">@(prev is null ? "—" : def.Format(S.V(def, prev)))</td>
-                            <td class="hide-sm" style="min-width:180px"><PeerBar Def="def" Stat="st" /></td>
-                            <td class="num muted">@(st.HasPeers ? def.Format(st.Median) : "—")</td>
-                            <td class="num">@(st.HasPeers ? $"{st.Rank}/{st.Count}" : "—")</td>
                             <td class="hide-sm"><Sparkline Values="@S.History.Select(y => S.V(def, y)).ToList()" Direction="def.Direction" /></td>
                         </tr>
                         @if (_open == def.Id)
                         {
-                            <tr><td colspan="7" class="explain-cell">
+                            <tr class="detail"><td colspan="7">
                                 <div class="formula">@def.Name ＝ @def.Formula</div>
                                 <p class="small">@def.Meaning</p>
                                 <p class="small muted">@(def.Direction switch { Direction.HigherIsBetter => "大きいほど良い指標です。", Direction.LowerIsBetter => "小さいほど良い指標です。", _ => "大きい・小さいだけでは良し悪しを言えない指標です。" })
-                                    @if (st.HasPeers) { <span>比べた @st.Count 病院の第 1 四分位 @def.Format(st.Q1)、第 3 四分位 @def.Format(st.Q3)。</span> }</p>
+                                    @if (st.HasPeers) { <span>比べた @st.Count 病院の中央値は @def.Format(st.Median)、良いほうから @st.Rank 位。</span> }
+                                    @if (def.ThresholdLabel is not null) { <span>目安は @def.ThresholdLabel。</span> }</p>
                             </td></tr>
                         }
                     }
                 </tbody>
             </table>
         </div>
-    </div>
+    </section>
 }
 
 @code {

@@ -1,0 +1,25 @@
+@* 検査結果の判定の印。似た病院の真ん中半分（基準範囲）より高ければ H、低ければ L。
+   良いほうへ外れたら青緑、悪いほうへ外れたら赤。目安の線（経常収支 100% など）を割ったら * を付ける *@
+@{
+    string flag = "", tone = "";
+    if (!double.IsNaN(Stat.Value) && Stat.HasPeers && Stat.Count >= 4)
+    {
+        if (Stat.Value > Stat.Q3) flag = "H";
+        else if (Stat.Value < Stat.Q1) flag = "L";
+        if (flag != "")
+            tone = Def.Direction == Direction.Neutral ? "neutral"
+                : (flag == "H") == (Def.Direction == Direction.HigherIsBetter) ? "good" : "bad";
+    }
+    bool breach = Def.MeetsThreshold(Stat.Value) == false;
+}
+<span class="lab-flag @tone @(breach ? "breach" : "")" title="@Title(flag, tone, breach)">@flag@(breach ? "*" : "")</span>
+
+@code {
+    [Parameter, EditorRequired] public IndicatorDef Def { get; set; } = default!;
+    [Parameter, EditorRequired] public PeerStat Stat { get; set; } = default!;
+
+    private string Title(string flag, string tone, bool breach) =>
+        (flag == "" ? "基準範囲の中" : flag == "H" ? "基準範囲より高い" : "基準範囲より低い")
+        + (tone == "good" ? "（良いほう）" : tone == "bad" ? "（悪いほう）" : "")
+        + (breach ? $"・目安の {Def.ThresholdLabel} を満たしていない" : "");
+}

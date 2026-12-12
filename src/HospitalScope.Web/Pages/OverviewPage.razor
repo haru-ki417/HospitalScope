@@ -9,18 +9,24 @@
     kpis.Add(Y.HasInpatient ? Indicators.BedOccupancy : Indicators.DailyOutpatients);
 }
 
-<div class="page-head">
-    <div>
-        <h1>@H.Name <span class="badge">@S.Year 年度</span></h1>
-        <p class="lead">@H.Kind.Label() ・ @(H.Beds > 0 ? $"{H.Beds} 床（{H.BedClass}）" : "無床") ・ @H.Ownership.Label() @(string.IsNullOrEmpty(H.Region) ? "" : $"・ {H.Region}") @(H.IsSample ? "・ 架空の病院" : "")</p>
+<div class="karte">
+    <div class="karte-row">
+        <div class="karte-field wide"><span>病院名</span><b>@H.Name</b></div>
+        <div class="karte-field"><span>年度</span><b class="num">@S.Year</b></div>
+        <div class="karte-field"><span>種類</span><b>@H.Kind.Label()</b></div>
+        <div class="karte-field"><span>病床</span><b>@(H.Beds > 0 ? $"{H.Beds} 床" : "無床")</b></div>
     </div>
-    <div class="actions">
-        <label class="field" style="min-width:210px"><span>比べる相手</span>
+    <div class="karte-row">
+        <div class="karte-field"><span>経営</span><b>@H.Ownership.Label()</b></div>
+        <div class="karte-field"><span>地域</span><b>@(string.IsNullOrEmpty(H.Region) ? "—" : H.Region)</b></div>
+        <div class="karte-field"><span>規模</span><b>@H.BedClass</b></div>
+        <label class="karte-field wide"><span>比べる相手</span>
             <select class="input" value="@S.Scope" @onchange="e => { S.Scope = Enum.Parse<PeerScope>(e.Value!.ToString()!); S.Notify(); }">
                 @foreach (var sc in Enum.GetValues<PeerScope>()) { <option value="@sc">@sc.Label()</option> }
             </select>
         </label>
     </div>
+    @if (H.IsSample) { <div class="karte-stamp">架空の病院</div> }
 </div>
 
 @if (story is not null)
@@ -34,7 +40,7 @@
         var st = S.Peer(d);
         double before = prev is null ? double.NaN : S.V(d, prev);
         <button class="card kpi kpi-btn" @onclick="() => S.Go(Page.Indicators)">
-            <div class="kpi-label">@d.Name</div>
+            <div class="kpi-label">@d.Name <LabFlag Def="d" Stat="st" /></div>
             <div class="kpi-value @Tone(d, st)">@d.Format(st.Value)</div>
             <div class="kpi-sub">
                 @if (!double.IsNaN(before)) { <span>前年度 @Delta(st.Value - before, d.Unit == "%" ? "pt" : "")</span> }
@@ -54,7 +60,7 @@
         <div class="card">
             <div class="card-head"><h2>収益から利益まで</h2><span class="muted small">@S.Year 年度</span></div>
             <Waterfall Steps="@WaterfallSteps()" Format="ChartScale.Compact" AriaLabel="医業収益から経常損益まで" />
-            <p class="small muted">青が収益、だいだいが費用。医業損益は本業の診療の損益、経常損益は補助金・負担金（医業外収益）や支払利息まで入れた損益です。</p>
+            <p class="small muted">青緑が収益、だいだいが費用。医業損益は本業の診療の損益、経常損益は補助金・負担金（医業外収益）や支払利息まで入れた損益です。</p>
         </div>
         <div class="card">
             <div class="card-head"><h3>収支比率の推移</h3><span class="muted small">100% を下回ると赤字</span></div>
