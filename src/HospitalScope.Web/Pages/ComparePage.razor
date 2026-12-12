@@ -56,7 +56,7 @@
             .Select(p => new ScatterChart.Point(p.h.Name, Indicators.Compute(dx, p.h, p.y!), Indicators.Compute(dy, p.h, p.y!), p.h.Id == H.Id)).ToList();
     }
     <ScatterChart Points="pts" XLabel="@dx.Name" YLabel="@dy.Name" XReference="dx.Threshold" YReference="dy.Threshold" />
-    <p class="small muted">例: 病床利用率 × 医業収支比率 で見ると、病床がよく使われている病院ほど本業の収支が良い傾向が分かります（固定費の割合が大きいため）。</p>
+    <p class="small muted">スマホでは、選んでいる病院の名前だけを表示します（点に触れると名前が出ます）。例: 病床利用率 × 医業収支比率 で見ると、病床がよく使われている病院ほど本業の収支が良い傾向が分かります（固定費の割合が大きいため）。</p>
 </div>
 
 @code {

@@ -1,11 +1,11 @@
 @* レーダーチャート（各軸 0〜100 の値。中心が悪く、外側が良い） *@
 @{
     int n = Axes.Count;
-    double cx = 170, cy = 150, r = 105;
+    double cx = 200, cy = 150, r = 100;
     (double X, double Y) P(int i, double v) { double a = -Math.PI / 2 + 2 * Math.PI * i / n; return (cx + Math.Cos(a) * r * v / 100, cy + Math.Sin(a) * r * v / 100); }
     string Poly(IReadOnlyList<double> vals) => string.Join(" ", vals.Select((v, i) => { var p = P(i, double.IsNaN(v) ? 0 : Math.Clamp(v, 0, 100)); return $"{ChartScale.F(p.X)},{ChartScale.F(p.Y)}"; }));
 }
-<svg class="chart" viewBox="0 0 340 300" role="img" aria-label="@AriaLabel">
+<svg class="chart" viewBox="0 0 400 300" role="img" aria-label="@AriaLabel">
     @foreach (var ring in new[] { 25, 50, 75, 100 })
     {
         <polygon points="@Poly(Enumerable.Repeat((double)ring, n).ToList())" fill="none" class="grid-line" />

@@ -11,7 +11,7 @@
     double X(double v) => left + (v - sx.Min) / (sx.Max - sx.Min) * (w - left - right);
     double Y(double v) => sy.Map(v, top, bottom);
 }
-<svg class="chart" viewBox="0 0 @ChartScale.F(w) @ChartScale.F(h)" role="img" aria-label="@AriaLabel">
+<svg class="chart" viewBox="0 0 @ChartScale.F(w) @ChartScale.F(h)" role="img" aria-label="@AriaLabel" data-fit-max="3">
     @foreach (var t in sy.Ticks())
     {
         <line class="grid-line" x1="@ChartScale.F(left)" x2="@ChartScale.F(w - right)" y1="@ChartScale.F(Y(t))" y2="@ChartScale.F(Y(t))" />
@@ -36,7 +36,7 @@
     {
         <g class="@(p.Highlight ? "" : "dim")">
             <circle cx="@ChartScale.F(X(p.X))" cy="@ChartScale.F(Y(p.Y))" r="@(p.Highlight ? 7 : 5)" fill="@(p.Highlight ? "var(--accent)" : "var(--c6)")" stroke="var(--panel)" stroke-width="1.5"><title>@p.Label</title></circle>
-            <text x="@ChartScale.F(X(p.X) + 9)" y="@ChartScale.F(Y(p.Y) + 4)" style="@(p.Highlight ? "fill:var(--text);font-weight:700" : "")">@p.Label</text>
+            <text x="@ChartScale.F(X(p.X) + 9)" y="@ChartScale.F(Y(p.Y) + 4)" class="@(p.Highlight ? "" : "hide-when-small")" style="@(p.Highlight ? "fill:var(--text);font-weight:700" : "")">@p.Label</text>
         </g>
     }
 </svg>

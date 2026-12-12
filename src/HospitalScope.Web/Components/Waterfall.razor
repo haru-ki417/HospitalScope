@@ -34,7 +34,7 @@
         }
         <g>
             <text x="@ChartScale.F(x + bw / 2)" y="@ChartScale.F(bottom + 15)" text-anchor="middle">@b.Label</text>
-            <text x="@ChartScale.F(x + bw / 2)" y="@ChartScale.F(bottom + 30)" text-anchor="middle" class="value-label">@(Format?.Invoke(b.Kind == "total" ? b.To : b.To - b.From) ?? ChartScale.Compact(b.To - b.From))</text>
+            <text x="@ChartScale.F(x + bw / 2)" y="@ChartScale.F(bottom + 30)" text-anchor="middle" class="value-label hide-when-small">@(Format?.Invoke(b.Kind == "total" ? b.To : b.To - b.From) ?? ChartScale.Compact(b.To - b.From))</text>
         </g>
     }
 </svg>
